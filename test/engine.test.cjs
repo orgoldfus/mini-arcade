@@ -1,8 +1,11 @@
 const test=require('node:test');
-const a=require('node:assert/strict');
+const assert=require('node:assert/strict');
 const E=require('../games/splat-valley/engine.js');
-test('terrain has two shelves and a deeper valley',()=>{const t=E.terrain(()=>.5);a.equal(t.length,E.W);a.ok(t[210]-t[45]>100);a.ok(t[210]-t[374]>100);});
-test('craters remove terrain, never refill it or affect distant ground',()=>{const t=E.terrain(()=>.5),p=t.slice(),y=t[90];E.crater(t,90,y,26);a.equal(t[90],y+26);a.equal(t[5],p[5]);a.ok(t.every((x,i)=>x>=p[i]));});
-test('shots eventually resolve; high power from a shelf reaches the other side',()=>{const t=E.terrain(()=>.5),p=E.start(t,46,45,100,1);let hit,n=0,max=0;while(!(hit=E.tick(p,0,t,E.rover(t,374)))&&n++<250)max=Math.max(max,p.x);a.ok(hit);a.ok(max>350);});
-test('opposite wind changes the flight in opposite directions',()=>{const t=E.terrain(()=>.5),p=E.start(t,46,45,80,1),q={...p};for(let i=0;i<30;i++){E.tick(p,5,t);E.tick(q,-5,t);}a.ok(p.x>q.x);});
-test('CPU has a converging shot across a canyon',()=>{const t=E.terrain(()=>.5),s=E.cpuShot(t,374,46,0,1,()=>.5);const p=E.start(t,374,s.angle,s.power,-1);let h;while(!(h=E.tick(p,0,t,E.rover(t,46)))){}a.ok(h.type==='hit'||Math.hypot(h.x-46,h.y-E.rover(t,46).y)<27);});
+const [left,right]=E.rovers;
+function random(seed=75324){return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);}
+function simulate(t,from,goal,angle,power,side,wind){const p=E.start(t,from,angle,power,side),q=E.rover(t,goal);let h;while(!(h=E.tick(p,wind,t,q))){}return {h,scored:h.type==='hit'||h.type==='land'&&Math.hypot(h.x-goal,h.y-q.y)<27};}
+test('varied landscapes each have multiple ridges and stable rover shelves',()=>{const rng=random(),patterns=new Set();for(let n=0;n<22;n++){const t=E.terrain(rng);assert.equal(t.length,E.W);for(const x of E.rovers)assert.ok(t.slice(x-22,x+23).every(y=>y===t[x]));let ridge=0;for(let x=80;x<650;x+=5)if(t[x-20]>t[x]+5&&t[x+20]>t[x]+5){ridge++;x+=25;}assert.ok(ridge>=2);patterns.add([140,210,285,360,430,500,580].map(x=>Math.round(t[x]/30)).join());}assert.ok(patterns.size>9);});
+test('craters remove terrain without affecting distant ground',()=>{const t=E.terrain(()=>.5),prev=t.slice(),y=t[240];E.crater(t,240,y,26);assert.equal(t[240],y+26);assert.equal(t[5],prev[5]);assert.ok(t.every((x,i)=>x>=prev[i]));});
+test('both sides have a scoring shot on seeded ridgelines',()=>{const rng=random(32);for(let n=0;n<14;n++){const t=E.terrain(rng);for(const [from,goal,side] of [[left,right,1],[right,left,-1]]){let ok=false;for(let a=27;a<=81&&!ok;a+=2)for(let p=55;p<=100&&!ok;p+=2)ok=simulate(t,from,goal,a,p,side,0).scored;assert.ok(ok,'No scoring shot on map '+n+' for side '+side);}}});
+test('opposite wind changes the flight in opposite directions',()=>{const t=E.terrain(()=>.5),p=E.start(t,left,55,80,1),q={...p};for(let i=0;i<30;i++){E.tick(p,5,t);E.tick(q,-5,t);}assert.ok(p.x>q.x);});
+test('rival misses often, but gets more competitive across attempts',()=>{const rng=random();let hits=0,first=0,fourth=0;for(let i=0;i<100;i++){const t=E.terrain(rng),r=E.newRival(rng);for(let j=0;j<4;j++){const w=Math.floor(rng()*11)-5,s=E.cpuShot(t,right,left,w,r,rng),{h,scored}=simulate(t,right,left,s.angle,s.power,-1,w);E.learnRival(r,h,scored,left);if(scored){hits++;if(j===0)first++;if(j===3)fourth++;}}}assert.ok(first>=15&&first<=60,'Opening hits out of 100: '+first);assert.ok(hits>=100&&hits<=225,'Hits out of 400: '+hits);assert.ok(fourth>first,'First/fourth hits: '+first+'/'+fourth);});

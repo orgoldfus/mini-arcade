@@ -1,13 +1,31 @@
 (function(root){
 'use strict';
-const W=420,H=530, FPS=60, floor=475;
+const W=720,H=360,FPS=60,floor=H-21;
+const rovers=[62,W-62];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-function terrain(rng=Math.random){const slope=(rng()-.5)*44;return Array.from({length:W},(_,x)=>{
- const valley=118*Math.exp(-Math.pow((x-W/2)/74,4));const s=(Math.sin(x*.071)*4+Math.sin(x*.181)*2);const shelves=(x<80?0:x>340?1:(x-80)/260);
- return Math.round(clamp(330+s*(x<85||x>335?.2:1)+slope*(shelves-.5)+valley,280,462));});}
+const profiles=[
+ [246,261,173,268,108,234,148,267,218,248,242],
+ [229,246,122,162,279,230,271,122,179,208,223],
+ [257,250,188,214,139,252,279,174,108,252,249],
+ [220,232,150,282,222,148,227,279,157,230,221],
+];
+function terrain(rng=Math.random){
+ const shape=profiles[Math.min(profiles.length-1,Math.floor(rng()*profiles.length))];
+ const mirror=rng()<.5, shift=(rng()-.5)*27, phase=rng()*7;
+ const stops=Array.from({length:11},(_,i)=>Math.round(i*(W-1)/10));
+ const height=shape.map((_,i)=>shape[mirror?10-i:i]+shift+(rng()-.5)*(i===0||i===10?8:34));
+ return Array.from({length:W},(_,x)=>{
+  const shelf=rovers.find(r=>Math.abs(x-r)<=25);
+  if(shelf!==undefined)return Math.round(height[shelf===rovers[0]?1:9]);
+  const j=clamp(Math.floor(x*10/(W-1)),0,9),u=clamp((x-stops[j])/(stops[j+1]-stops[j]),0,1),mix=u*u*(3-2*u);
+  const ripple=Math.sin(x*.051+phase)*2.6+Math.sin(x*.17+phase)*1.7;
+  let y=height[j]+(height[j+1]-height[j])*mix+ripple;
+  for(const r of rovers){const distance=Math.abs(x-r);if(distance<43){const k=(distance-25)/18; y=height[r===rovers[0]?1:9]*(1-k)+y*k;}}
+  return Math.round(clamp(y,70,H-36));});
+}
 function ground(t,x){return t[clamp(Math.round(x),0,W-1)];}
 function rover(t,x){return {x,y:ground(t,x)-13};}
-function velocity(angle,power,side){const a=angle*Math.PI/180,n=2.4+power*.072;return {vx:Math.cos(a)*side*n,vy:-Math.sin(a)*n};}
+function velocity(angle,power,side){const a=angle*Math.PI/180,n=3+power*.098;return {vx:Math.cos(a)*side*n,vy:-Math.sin(a)*n};}
 function start(t,x,angle,power,side){const q=rover(t,x),v=velocity(angle,power,side),a=angle*Math.PI/180;return {x:q.x+side*Math.cos(a)*17,y:q.y-5-Math.sin(a)*17,...v,age:0};}
 function tick(p,wind,t,target){const prev={x:p.x,y:p.y};p.vx+=wind*.0018;p.vy+=.155;p.x+=p.vx;p.y+=p.vy;p.age++;
  for(let i=1;i<=4;i++){const x=prev.x+(p.x-prev.x)*i/4,y=prev.y+(p.y-prev.y)*i/4;if(target&&Math.hypot(x-target.x,y-target.y)<16)return {type:'hit',x,y};if(x>=0&&x<W&&y>=ground(t,x))return {type:'land',x,y:ground(t,x)};}
@@ -15,11 +33,25 @@ function tick(p,wind,t,target){const prev={x:p.x,y:p.y};p.vx+=wind*.0018;p.vy+=.
  return null;}
 function crater(t,x,y,r=27){for(let i=Math.max(0,Math.floor(x-r));i<=Math.min(W-1,Math.ceil(x+r));i++){
  const d=i-x;if(Math.abs(d)<=r)t[i]=Math.min(floor,Math.max(t[i],Math.round(y+Math.sqrt(r*r-d*d))));}}
-function cpuShot(t,from,targetX,wind,difficulty=.72,rng=Math.random){
- const target=rover(t,targetX),bias=(rng()-.5)*100*(1.15-difficulty);const aim={x:target.x+bias,y:target.y};let pick={angle:45,power:75,score:Infinity};
- for(let angle=18;angle<=80;angle+=4)for(let power=30;power<=100;power+=3){
- const q=start(t,from,angle,power,-1);let hit;while(!(hit=tick(q,wind,t,aim))){}const score=Math.hypot(hit.x-aim.x,hit.y-aim.y)+(hit.type==='hit'?-25:0)+rng()*7;
- if(score<pick.score)pick={angle,power,score};}return pick;
+function newRival(rng=Math.random){return {misses:0,bias:(rng()<.5?-1:1)*(2.5+rng()*4)};}
+function cpuShot(t,from,targetX,wind,rival=newRival(),rng=Math.random){
+ const target=rover(t,targetX);let pick={angle:48,power:75,score:Infinity};
+ for(let angle=24;angle<=82;angle+=3)for(let power=43;power<=100;power+=2){
+  const q=start(t,from,angle,power,-1);let hit;
+  while(!(hit=tick(q,wind,t,target))){}
+  const score=Math.hypot(hit.x-target.x,hit.y-target.y)+(hit.type==='hit'?-40:0)+Math.abs(angle-59)*.24;
+  if(score<pick.score)pick={angle,power,score};
+ }
+ // Start with an imprecise estimate. Keep some error after any correction.
+ const spread=Math.max(1.8,4.4-rival.misses*1.0);
+ const powerError=rival.bias+(rng()-.5)*spread*1.6;
+ const angleError=(rng()-.5)*spread*1.8;
+ return {angle:clamp(pick.angle+angleError,8,85),power:clamp(pick.power+powerError,25,100)};
 }
-const api={W,H,FPS,clamp,terrain,ground,rover,start,tick,crater,cpuShot}; if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.SplatEngine=api;
+function learnRival(rival,hit,scored,targetX){
+ if(scored){rival.misses=0;rival.bias*=.85;return;}
+ rival.misses++;
+ if(Number.isFinite(hit?.x)) rival.bias=clamp(.55*rival.bias+clamp((hit.x-targetX)*.065,-5,5),-9,9);
+}
+const api={W,H,FPS,rovers,clamp,terrain,ground,rover,start,tick,crater,newRival,cpuShot,learnRival}; if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.SplatEngine=api;
 })(typeof globalThis==='object'?globalThis:this);
