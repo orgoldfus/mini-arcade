@@ -84,5 +84,39 @@ function learnRival(rival,hit,scored,targetX){
  rival.misses++;
  if(Number.isFinite(hit?.x)) rival.bias=clamp(.55*rival.bias+clamp((hit.x-targetX)*.065,-5,5),-9,9);
 }
-const api={W,H,FPS,rovers,clamp,terrain,ground,rover,start,tick,crater,impact,flightSteps,newRival,cpuShot,learnRival}; if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.SplatEngine=api;
+const rookieHealth=[4,2];
+function aimGuide(t,positions,angle,power,wind,side=0){
+ const direction=side===0?1:-1,target=rover(t,positions[1-side]);
+ const p=start(t,positions[side],angle,power,direction),points=[];
+ let hit;
+ do {if(p.age%5===0)points.push([p.x,p.y]);hit=tick(p,wind,t,target);}while(!hit);
+ const outcome=impact(t.slice(),hit,positions.slice(),side);
+ let cue='On target';
+ if(outcome.slide)cue=outcome.damage?'Ledge shot':'Ledge nudge';
+ else if(!outcome.damage){
+  const gap=(hit.x-target.x)*direction;
+  cue=gap>20?'Long':gap<-28?'Short':'Near miss';
+ }
+ return {points,hit,cue,damage:outcome.damage};
+}
+function newRookie(rng=Math.random){return {aim:newRival(rng),turns:0,lastScored:false};}
+function rookieShot(t,positions,wind,rival,rng=Math.random){
+ const [target,from]=positions, first=(rival.turns++===0), base=cpuShot(t,from,target,wind,rival.aim,rng);
+ if(!first&&!rival.lastScored)return base;
+ // On the opening exchange and just after a hit, the rookie probes the ground instead.
+ let best=null;
+ for(const dp of [-12,-19,-25,-32,7,12])for(const da of [0,5,-5]){
+  const angle=clamp(base.angle+da,12,83),power=clamp(base.power+dp,25,100);
+  const g=aimGuide(t,positions,angle,power,wind,1);
+  if(g.damage)continue;
+  if(g.hit.type==='land')return {angle,power};
+  if(!best)best={angle,power};
+ }
+ return best||{angle:55,power:25};
+}
+function learnRookie(rival,hit,scored,target){
+ rival.lastScored=scored;
+ learnRival(rival.aim,hit,scored,target);
+}
+const api={W,H,FPS,rovers,clamp,terrain,ground,rover,start,tick,crater,impact,flightSteps,newRival,cpuShot,learnRival,rookieHealth,aimGuide,newRookie,rookieShot,learnRookie}; if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.SplatEngine=api;
 })(typeof globalThis==='object'?globalThis:this);

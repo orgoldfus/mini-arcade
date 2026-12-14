@@ -20,3 +20,5 @@ footer p{margin:0;font-weight:850;font-size:.79rem}summary{font-size:.74rem;curs
 @media(max-width:610px){header a{font-size:0}header a::before{content:'←';font-size:1rem}header{padding-inline:.38rem}.scorebar{padding-inline:.38rem;gap:.23rem;font-size:.69rem}h1{font-size:1.06rem}header button{min-width:1.8rem;height:1.8rem}footer p{font-size:.72rem}}
 @media(max-height:355px) and (orientation:landscape){header,.scorebar{padding-block:.12rem}header button{height:2rem}footer{min-height:1.6rem;padding-block:.12rem max(.12rem,env(safe-area-inset-bottom))}}
 :fullscreen{background:var(--paper)}
+
+#aimCue{white-space:nowrap;color:#4e3522;font-size:.69rem;font-weight:800;border:1px solid #b2966b;border-radius:4px;padding:.11rem .32rem}#aimCue[data-scoring=true]{background:#1746a6;color:#fff;border-color:#1746a6}
