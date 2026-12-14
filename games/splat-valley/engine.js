@@ -33,6 +33,37 @@ function tick(p,wind,t,target){const prev={x:p.x,y:p.y};p.vx+=wind*.0018;p.vy+=.
  return null;}
 function crater(t,x,y,r=27){for(let i=Math.max(0,Math.floor(x-r));i<=Math.min(W-1,Math.ceil(x+r));i++){
  const d=i-x;if(Math.abs(d)<=r)t[i]=Math.min(floor,Math.max(t[i],Math.round(y+Math.sqrt(r*r-d*d))));}}
+// A near ledge shot can spend the same paint point as a body hit, but it also moves the rover.
+function impact(t,hit,positions,side){
+ const target=1-side,tx=positions[target],old=rover(t,tx);
+ if(hit.type==='miss')return {damage:0,slide:null};
+ const dx=Math.abs(hit.x-tx),height=Math.abs(hit.y-ground(t,tx));
+ const direct=hit.type==='hit'||Math.hypot(hit.x-tx,hit.y-old.y)<27;
+ const ledge=hit.type==='land'&&dx>=22&&dx<=76&&height<=59;
+ crater(t,hit.x,hit.y,hit.type==='hit'?23:29);
+ if(!ledge)return {damage:direct?1:0,slide:null};
+ const low=target===0?34:W/2+45,high=target===0?W/2-45:W-35;
+ const toward=target===0?1:-1;
+ const choices=[toward,-toward].map(dir=>clamp(Math.round(tx+dir*39),low,high)).filter(x=>Math.abs(x-tx)>=25);
+ if(!choices.length)return {damage:direct?1:0,slide:null};
+ const nx=choices.reduce((a,b)=>ground(t,b)>ground(t,a)+9?b:a);
+ const dropTo=Math.min(floor,Math.max(ground(t,nx),Math.round(old.y+13+34)));
+ const distance=Math.abs(nx-tx),dir=Math.sign(nx-tx);
+ for(let j=-6;j<=distance+16;j++){
+  const x=clamp(tx+dir*j,0,W-1);
+  const depth=j<=distance?ground(t,tx)+(dropTo-ground(t,tx))*clamp(j/distance,0,1):dropTo-Math.max(0,j-distance-5)*2;
+  t[x]=Math.min(floor,Math.max(t[x],Math.round(depth)));
+ }
+ positions[target]=nx;
+ const to=rover(t,nx),drop=to.y-old.y;
+ return {damage:direct||drop>=24?1:0,slide:{target,from:old,to,drop}};
+}
+function flightSteps(p,t,target){
+ // Less waiting in open sky. Keep the final approach readable.
+ if(p.vy>1&&Math.abs(p.x-target.x)<115&&Math.abs(p.y-target.y)<100)return 1;
+ if(p.vy>0&&p.y>=ground(t,p.x)-24)return 1;
+ return p.age<10?1:2;
+}
 function newRival(rng=Math.random){return {misses:0,bias:(rng()<.5?-1:1)*(2.5+rng()*4)};}
 function cpuShot(t,from,targetX,wind,rival=newRival(),rng=Math.random){
  const target=rover(t,targetX);let pick={angle:48,power:75,score:Infinity};
@@ -53,5 +84,5 @@ function learnRival(rival,hit,scored,targetX){
  rival.misses++;
  if(Number.isFinite(hit?.x)) rival.bias=clamp(.55*rival.bias+clamp((hit.x-targetX)*.065,-5,5),-9,9);
 }
-const api={W,H,FPS,rovers,clamp,terrain,ground,rover,start,tick,crater,newRival,cpuShot,learnRival}; if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.SplatEngine=api;
+const api={W,H,FPS,rovers,clamp,terrain,ground,rover,start,tick,crater,impact,flightSteps,newRival,cpuShot,learnRival}; if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.SplatEngine=api;
 })(typeof globalThis==='object'?globalThis:this);
