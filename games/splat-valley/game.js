@@ -42,7 +42,9 @@ function update(){
  sync();
 }
 function outline(){c.beginPath();c.moveTo(0,t[0]);for(let x=1;x<W;x++)c.lineTo(x,t[x]);c.lineTo(W,H);c.lineTo(0,H);c.closePath();}
-function toy(q,color,side,angle,smile){c.save();c.translate(q.x,q.y);c.scale(side,1);
+let toyScale=1;
+ new ResizeObserver(([entry])=>{const {width,height}=entry.contentRect;if(width&&height)toyScale=clamp((height/H)/(width/W),.48,1.7);}).observe(canvas);
+function toy(q,color,side,angle,smile){c.save();c.translate(q.x,q.y);c.scale(side*toyScale,1);
  ellipse(0,12,21,4,'#40231969');c.save();c.rotate(-angle*Math.PI/180);box(0,-8,24,11,4,color);box(17,-9,8,13,4,color);ellipse(24,-2,3,4,INK);c.restore();
  box(-18,-13,28,17,6,color);box(-12,-11,17,14,4,'#ffe5ae');
  ellipse(-8,-6,1.25,2.1,INK);ellipse(-3,-6,1.25,2.1,INK);if(smile){c.beginPath();c.arc(-5.5,-3,2.7,0,Math.PI);c.strokeStyle=INK;c.lineWidth=1.2;c.stroke();}
@@ -87,6 +89,31 @@ canvas.addEventListener('keydown',e=>{if(portrait.matches||turn!=='player')retur
  if(e.key==='ArrowUp'||e.key==='ArrowDown'){aim.angle=clamp(aim.angle+(e.key==='ArrowUp'?2:-2),5,85);}else if(e.key==='ArrowRight'||e.key==='ArrowLeft'){aim.power=clamp(aim.power+(e.key==='ArrowRight'?2:-2),25,100);}else return;e.preventDefault();updateAim();});
  $('angle').oninput=e=>{aim.angle=+e.target.value;updateAim();};$('power').oninput=e=>{aim.power=+e.target.value;updateAim();};$('fire').onclick=fire;
  $('again').onclick=()=>{reset();canvas.focus();};$('restart').onclick=()=>{reset();canvas.focus();};
+ const fsButton=$('fullscreen'), notice=$('screenNotice');
+ const fullscreenElement=()=>document.fullscreenElement||document.webkitFullscreenElement;
+ const syncFullscreen=()=>{
+  const active=Boolean(fullscreenElement()),label=active?'Exit fullscreen':'Enter fullscreen';
+  fsButton.setAttribute('aria-label',label);fsButton.title=label;fsButton.setAttribute('aria-pressed',String(active));
+  $('fullscreenIcon').setAttribute('d',active?'M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5':'M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5');
+ };
+ let noticeTimer;
+ function showFullscreenNotice(){clearTimeout(noticeTimer);notice.textContent='Fullscreen is unavailable here. Try opening the game in your browser.';notice.hidden=false;noticeTimer=setTimeout(()=>notice.hidden=true,4500);}
+ fsButton.addEventListener('click',async()=>{
+  notice.hidden=true;
+  try {
+   if(fullscreenElement()){
+    const exit=document.exitFullscreen||document.webkitExitFullscreen;if(!exit){showFullscreenNotice();return;}
+    await exit.call(document);
+   }else{
+    const root=document.documentElement, enter=root.requestFullscreen||root.webkitRequestFullscreen;
+    if(!enter){showFullscreenNotice();return;}
+    await enter.call(root);
+   }
+   syncFullscreen();
+  }catch{showFullscreenNotice();}
+ });
+ document.addEventListener('fullscreenchange',syncFullscreen);
+ document.addEventListener('webkitfullscreenchange',syncFullscreen);
  function orientation(){drag=null;last=0;bank=0;$('rotate').hidden=!portrait.matches;$('match').hidden=portrait.matches;}portrait.addEventListener('change',orientation);
  function frame(now){if(portrait.matches){last=0;bank=0;requestAnimationFrame(frame);return;}bank+=last?Math.min(75,now-last):0;last=now;while(bank>=1000/60){update();bank-=1000/60;}draw();requestAnimationFrame(frame);}reset();orientation();requestAnimationFrame(frame);
 })();

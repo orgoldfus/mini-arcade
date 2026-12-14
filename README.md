@@ -12,7 +12,7 @@ Open http://localhost:8000/. To test on a phone on your trusted local network, u
 
 ### Splat Valley
 
-On a phone, rotate to landscape; the match pauses in portrait. Drag down and left in the canyon, then release. The little dotted line previews only the start of the shot. You can also open **Precise aim**, or focus the game and use arrow keys plus Space. Close hits take one paint point; misses can carve the terrain. Three hits win. A rematch picks a new ridgeline and variations in shape. The rival starts with imperfect aim and adjusts after misses.
+On a phone, rotate to landscape; the match pauses in portrait. Use the expand icon in the game header to enter or exit browser fullscreen. Drag down and left in the canyon, then release. The little dotted line previews only the start of the shot. You can also open **Precise aim**, or focus the game and use arrow keys plus Space. Close hits take one paint point; misses can carve the terrain. Three hits win. A rematch picks a new ridgeline and variations in shape. The rival starts with imperfect aim and adjusts after misses.
 
 ## Add another game
 
